@@ -20,6 +20,8 @@ public class AkademikDbContext : DbContext
     public DbSet<Dormitories> Dormitories{ get; set; }
     public DbSet<Unit> Units{ get; set; }
     public DbSet<AccommodationApplications> AccommodationApplications { get; set; }
+    public DbSet<FaultReport> FaultReports { get; set; }
+    public DbSet<Worker> Workers { get; set; }
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -29,6 +31,7 @@ public class AkademikDbContext : DbContext
         // Rejestracja typów enum
         modelBuilder.HasPostgresEnum<UserRole>("user_role");
         modelBuilder.HasPostgresEnum<RoomPrefix>("room_prefix");
+        modelBuilder.HasPostgresEnum<ReportStatus>("report_status");
 
         // Relacja: Boisko sportowe posiada wiele rezerwacji
         modelBuilder.Entity<SportCourt>()
