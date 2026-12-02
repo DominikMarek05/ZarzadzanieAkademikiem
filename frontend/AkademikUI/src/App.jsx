@@ -12,14 +12,14 @@ import {
     ChevronRight,
     CalendarDays,
     Megaphone,
-    Plus,
     Clock,
     User,
-    LogIn,
 } from 'lucide-react';
 
 import './App.css';
 import { KreatorZakwaterowania } from './KreatorZakwaterowania';
+import { FaultReports } from './FaultReports';
+import { WorkerFaultQueue } from './WorkerFaultQueue';
 
 // Konfiguracja adresów API backendu .NET
 const API_BASE = 'http://localhost:5084/api';
@@ -37,10 +37,93 @@ const menuItems = [
 ];
 
 /**
- * Widok logowania studenta
- * Weryfikuje numer indeksu wyłącznie w tabeli 'students' bazy PostgreSQL
+ * Formularz logowania dla personelu technicznego i administracji (tabela workers)
  */
-function LoginView({ onLoginSuccess }) {
+function WorkerLoginForm({ onWorkerLoginSuccess }) {
+    const [workerEmail, setWorkerEmail] = useState('');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+
+    const demoWorkers = [
+        { email: 'adam.wojcik@example.com', label: 'Adam Wójcik · Administrator' },
+        { email: 'ewa.kaminska@example.com', label: 'Ewa Kamińska · Recepcjonista' },
+    ];
+
+    async function handleWorkerLogin(e) {
+        e.preventDefault();
+        const trimmed = workerEmail.trim();
+        if (!trimmed) {
+            setError('Podaj adres e-mail pracownika.');
+            return;
+        }
+
+        setLoading(true);
+        setError('');
+        try {
+            const res = await fetch(`${AUTH_API_URL}/worker-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: trimmed }),
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok) {
+                throw new Error(data?.message || 'Błąd logowania personelu.');
+            }
+            onWorkerLoginSuccess(data.worker);
+        } catch (err) {
+            setError(err.message || 'Błąd połączenia z backendem.');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    return (
+        <>
+            {error && <div className="login-error-alert">{error}</div>}
+            <form className="login-form" onSubmit={handleWorkerLogin}>
+                <div className="login-field">
+                    <label htmlFor="login-worker-email">Adres e-mail (tabela workers)</label>
+                    <input
+                        id="login-worker-email"
+                        type="email"
+                        placeholder="np. adam.wojcik@example.com"
+                        value={workerEmail}
+                        onChange={(e) => setWorkerEmail(e.target.value)}
+                        autoFocus
+                    />
+                </div>
+                <button
+                    type="submit"
+                    className="login-submit-button"
+                    disabled={loading || !workerEmail.trim()}
+                >
+                    {loading ? 'Weryfikacja w bazie...' : 'Zaloguj jako personel'}
+                </button>
+            </form>
+
+            <div className="login-quick-accounts">
+                <p>Konta personelu z bazy danych:</p>
+                <div className="login-chips">
+                    {demoWorkers.map((acc) => (
+                        <button
+                            key={acc.email}
+                            type="button"
+                            className="login-chip"
+                            onClick={() => setWorkerEmail(acc.email)}
+                        >
+                            {acc.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </>
+    );
+}
+
+/**
+ * Widok logowania studenta, rejestracji kandydata oraz logowania personelu
+ */
+function LoginView({ onLoginSuccess, onWorkerLoginSuccess }) {
     const [studentNumber, setStudentNumber] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -139,7 +222,7 @@ function LoginView({ onLoginSuccess }) {
                     </div>
                 </div>
 
-                <div className="auth-mode-tabs">
+                <div className="auth-mode-tabs auth-mode-tabs-3">
                     <button
                         type="button"
                         className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
@@ -160,19 +243,39 @@ function LoginView({ onLoginSuccess }) {
                     >
                         Rejestracja
                     </button>
+                    <button
+                        type="button"
+                        className={`auth-tab ${mode === 'worker' ? 'active' : ''}`}
+                        onClick={() => {
+                            setMode('worker');
+                            setError('');
+                        }}
+                    >
+                        Personel
+                    </button>
                 </div>
 
                 <div className="login-heading">
-                    <h1>{mode === 'login' ? 'Logowanie studenta' : 'Rejestracja kandydata'}</h1>
+                    <h1>
+                        {mode === 'login'
+                            ? 'Logowanie studenta'
+                            : mode === 'register'
+                              ? 'Rejestracja kandydata'
+                              : 'Panel personelu technicznego'}
+                    </h1>
                     <p>
                         {mode === 'login'
-                            ? 'Wpisz numer indeksu, aby uzyskać dostęp do rezerwacji.'
-                            : 'Wypełnij formularz aby stworzyć profil'}
+                            ? 'Wpisz numer indeksu, aby uzyskać dostęp do portalu mieszkańca.'
+                            : mode === 'register'
+                              ? 'Wypełnij formularz aby stworzyć profil'
+                              : 'Zaloguj się, aby obsługiwać kolejkę zgłoszeń usterek.'}
                     </p>
                 </div>
 
-                {error && <div className="login-error-alert">{error}</div>}
-                {mode === 'login' ? (
+                {mode !== 'worker' && error && <div className="login-error-alert">{error}</div>}
+                {mode === 'worker' ? (
+                    <WorkerLoginForm onWorkerLoginSuccess={onWorkerLoginSuccess} />
+                ) : mode === 'login' ? (
                     <>
                         <form className="login-form" onSubmit={handleLogin}>
                             <div className="login-field">
@@ -1179,64 +1282,6 @@ function Sports({ currentUser }) {
     );
 }
 
-function Repairs() {
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [location, setLocation] = useState('');
-
-    return (
-        <>
-            <PageHeading
-                title="Zgłoszenia usterek"
-                description="Zgłoś problem techniczny w swoim akademiku."
-            />
-            <section className="panel form-panel">
-                <div className="panel-heading">
-                    <div>
-                        <h2>Nowe zgłoszenie</h2>
-                        <p>Opisz problem, a administracja będzie mogła się nim zająć.</p>
-                    </div>
-                    <Wrench size={25} />
-                </div>
-
-                <label htmlFor="repair-title">Tytuł zgłoszenia</label>
-                <input
-                    id="repair-title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Np. Uszkodzona lampa"
-                />
-
-                <label htmlFor="repair-location">Lokalizacja usterki</label>
-                <input
-                    id="repair-location"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Np. Pokój 204, piętro 2"
-                />
-
-                <label htmlFor="repair-description">Opis problemu</label>
-                <textarea
-                    id="repair-description"
-                    rows="5"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Opisz, co się stało..."
-                />
-
-                <button
-                    className="primary-button"
-                    onClick={() =>
-                        alert('Wysyłanie zgłoszeń zostanie dodane po podłączeniu backendu.')
-                    }
-                >
-                    <Plus size={18} /> Wyślij zgłoszenie
-                </button>
-            </section>
-        </>
-    );
-}
-
 function Applications() {
     return (
         <>
@@ -1331,6 +1376,68 @@ function Profile({ currentUser }) {
 }
 
 /**
+ * Widok panelu personelu technicznego (kolejka zgłoszeń usterek)
+ */
+function WorkerPortal({ currentWorker, onLogout }) {
+    return (
+        <div className="app-layout">
+            <aside className="sidebar">
+                <div className="sidebar-header">
+                    <div className="logo">
+                        <div className="logo-icon">A</div>
+                        <div className="logo-text">
+                            <span>AKA</span>net
+                            <small>PANEL PERSONELU</small>
+                        </div>
+                    </div>
+                </div>
+
+                <p className="menu-caption">SERWIS I ADMINISTRACJA</p>
+                <nav className="sidebar-nav">
+                    <button type="button" className="nav-item active">
+                        <Wrench size={20} />
+                        <span>Kolejka usterek</span>
+                        <ChevronRight size={17} className="nav-arrow" />
+                    </button>
+                </nav>
+
+                <div className="sidebar-bottom">
+                    <button type="button" className="nav-item logout-button" onClick={onLogout}>
+                        <LogOut size={20} />
+                        <span>Wyloguj się</span>
+                    </button>
+                </div>
+            </aside>
+
+            <main className="main-area">
+                <header className="topbar">
+                    <div>
+                        <p className="breadcrumb">AKAnet / Kolejka usterek</p>
+                        <h2>Obsługa usterek technicznych</h2>
+                    </div>
+
+                    <div className="topbar-right">
+                        <div className="topbar-user">
+                            <div className="avatar">
+                                <User size={20} />
+                            </div>
+                            <div className="topbar-user-info">
+                                <strong>{currentWorker.name}</strong>
+                                <span>{currentWorker.jobPosition}</span>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div className="page-content">
+                    <WorkerFaultQueue currentWorker={currentWorker} />
+                </div>
+            </main>
+        </div>
+    );
+}
+
+/**
  * Główny komponent aplikacji
  */
 function App() {
@@ -1344,9 +1451,20 @@ function App() {
         }
     });
 
+    const [currentWorker, setCurrentWorker] = useState(() => {
+        try {
+            const saved = localStorage.getItem('akanet_worker');
+            return saved ? JSON.parse(saved) : null;
+        } catch {
+            return null;
+        }
+    });
+
     const [activeView, setActiveView] = useState('dashboard');
 
     function handleLoginSuccess(studentData) {
+        setCurrentWorker(null);
+        localStorage.removeItem('akanet_worker');
         setCurrentUser(studentData);
         localStorage.setItem('akanet_student', JSON.stringify(studentData));
 
@@ -1357,24 +1475,39 @@ function App() {
         }
     }
 
-    function handleLogout() {
+    function handleWorkerLoginSuccess(workerData) {
         setCurrentUser(null);
         localStorage.removeItem('akanet_student');
+        setCurrentWorker(workerData);
+        localStorage.setItem('akanet_worker', JSON.stringify(workerData));
+    }
+
+    function handleLogout() {
+        setCurrentUser(null);
+        setCurrentWorker(null);
+        localStorage.removeItem('akanet_student');
+        localStorage.removeItem('akanet_worker');
+    }
+
+    if (currentWorker) {
+        return <WorkerPortal currentWorker={currentWorker} onLogout={handleLogout} />;
     }
 
     // Jeśli użytkownik nie jest zalogowany, wyświetl ekran logowania
     if (!currentUser) {
-        return <LoginView onLoginSuccess={handleLoginSuccess} />;
+        return (
+            <LoginView
+                onLoginSuccess={handleLoginSuccess}
+                onWorkerLoginSuccess={handleWorkerLoginSuccess}
+            />
+        );
     }
 
     if (!currentUser.roomId || activeView === 'zakwaterowanie') {
         return (
             <KreatorZakwaterowania
                 student={currentUser}
-                onLogout={() => {
-                    setCurrentUser(null);
-                    localStorage.removeItem('akanet_student');
-                }}
+                onLogout={handleLogout}
                 onZakwaterowanieSuccess={(podsumowanie) => {
                     const zaktualizowany = { ...currentUser, roomId: podsumowanie.roomId };
                     setCurrentUser(zaktualizowany);
@@ -1392,7 +1525,7 @@ function App() {
             case 'sports':
                 return <Sports currentUser={currentUser} />;
             case 'repairs':
-                return <Repairs />;
+                return <FaultReports currentUser={currentUser} />;
             case 'applications':
                 return <Applications />;
             case 'announcements':
