@@ -26,4 +26,9 @@ public class Student
 
     [Column("room_id")]
     public int? RoomId { get; set; }
+
+    public bool czyPoprawnyRokStudiow()
+    {
+        return YearOfStudy > 0 && YearOfStudy < 6;
+    }
 }
