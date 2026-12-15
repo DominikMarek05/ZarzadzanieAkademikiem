@@ -23,26 +23,27 @@ public class FaultReportsControllerTest : IDisposable{
 		_context.Dispose();
 	}
 	[Fact]
-	public async Task poprawneUtworzenieZgloszenia(){
+	public async Task poprawneUtworzenieZgloszenia(){ // 201
 		var wynik = await _controller.CreateReport(new CreateFaultReportRequest { StudentId = 1, Description = "Zepsute krzesło", LocationType = "Room", Photo = null, Title = "Tytuł", Location = "" });
 		Assert.IsType<CreatedAtActionResult>(wynik);
 		Assert.Equal(1, await _context.FaultReports.CountAsync());
 	}
 
 	[Fact]
-	public async Task zgloszenieUsterkiBezPrzydzielonegoPokoju(){
+	public async Task zgloszenieUsterkiBezPrzydzielonegoPokoju(){ // 403
 		var wynik = await _controller.CreateReport(new CreateFaultReportRequest { StudentId = 2});
-		Assert.IsType<ObjectResult>(wynik);	
+		var objectResult = Assert.IsType<ObjectResult>(wynik);
+		Assert.Equal(403, objectResult.StatusCode);
 	}
 
 	[Fact]
-	public async Task wyslanieZBrakiemOpisu(){
+	public async Task wyslanieZBrakiemOpisu(){ // 400
 		var wynik = await _controller.CreateReport(new CreateFaultReportRequest{ StudentId = 1, Description=""});
 		Assert.IsType<BadRequestObjectResult>(wynik);
 	}
 
 	[Fact]
-	public async Task pobranieListyZgloszen(){
+	public async Task pobranieListyZgloszen(){ // 200
 		_context.FaultReports.Add(new FaultReport{ StudentId = 1});
 		await _context.SaveChangesAsync();
 		var wynik = await _controller.GetMyReports(1);

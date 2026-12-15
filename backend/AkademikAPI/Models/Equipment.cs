@@ -54,4 +54,8 @@ public class EquipmentReservation
 
     [Column("end_time")]
     public TimeSpan? EndTime { get; set; }
+
+    public bool czyPoprawnyPrzedzialCzasowy(){
+        return StartTime.HasValue && EndTime.HasValue && (StartTime.Value < EndTime.Value);
+    }
 }
